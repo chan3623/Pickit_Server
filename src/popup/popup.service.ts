@@ -602,6 +602,7 @@ export class PopupService {
         TargetEntity.POPUP,
         newPopup.id,
         `${newPopup.title} 팝업스토어 생성`,
+        qr.manager,
       );
 
       await qr.commitTransaction();
@@ -622,7 +623,7 @@ export class PopupService {
   async createReservation(userId: number, dto: CreatePopupReservationDto) {
     const { popupId, date, dayOfWeek, time, phone, count } = dto;
 
-    return await this.dataSource.transaction(
+    const { popup, reservationInfo } = await this.dataSource.transaction(
       'READ COMMITTED',
       async (manager) => {
         const popup = await manager.findOne(Popup, {
@@ -679,32 +680,45 @@ export class PopupService {
           );
         }
 
-        await this.notificationService.createAndSend(
-          popup.userId,
-          `${popup.title}(${date} ${time}) 예약 진행었습니다.`,
-          ReservationStatus.RESERVED,
-        );
-
-        this.logger.log(
-          `Reservation created: User ID ${userId} reserved ${count} slots for Popup "${popup.title}" (ID: ${popupId}) at ${date} ${time}`,
-        );
-
         await this.actionLogService.logAction(
           userId,
           ActionType.CREATE,
           TargetEntity.RESERVATION,
           reservation.id,
           `${popup.title} 예약 생성 (${date} ${time}, ${count}명)`,
+          manager,
         );
 
-        return await manager.save(PopupReservationInfo, {
+        const reservationInfo = await manager.save(PopupReservationInfo, {
           reservationId: reservation.id,
           quantity: count,
           userId,
           reserverPhone: phone,
         });
+
+        return { popup, reservationInfo };
       },
     );
+
+    this.logger.log(
+      `Reservation created: User ID ${userId} reserved ${count} slots for Popup "${popup.title}" (ID: ${popupId}) at ${date} ${time}`,
+    );
+
+    // 알림은 커밋 후에 보낸다. 실패하더라도 이미 확정된 예약은 성공으로 응답한다.
+    try {
+      await this.notificationService.createAndSend(
+        popup.userId,
+        `${popup.title}(${date} ${time}) 예약 진행었습니다.`,
+        ReservationStatus.RESERVED,
+      );
+    } catch (e) {
+      this.logger.error(
+        `Reservation notification failed: Popup ID ${popupId}, User ID ${userId}`,
+        e instanceof Error ? e.stack : String(e),
+      );
+    }
+
+    return reservationInfo;
   }
 
   async updatePopup(
@@ -807,6 +821,7 @@ export class PopupService {
         TargetEntity.POPUP,
         findPopup.id,
         `${findPopup.title} 팝업스토어 수정`,
+        qr.manager,
       );
 
       await qr.commitTransaction();
