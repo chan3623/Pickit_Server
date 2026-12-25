@@ -139,9 +139,11 @@ export class PopupController {
   @UseGuards(RolesGuard)
   @Patch('reservation-status')
   async updateReservationStatus(
+    @User('id') userId: number,
     @Body() updateReservationStatusDto: UpdateReservationStatusDto,
   ) {
     return await this.popupService.updateReservationStatus(
+      userId,
       updateReservationStatusDto,
     );
   }

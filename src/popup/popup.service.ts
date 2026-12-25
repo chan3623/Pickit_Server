@@ -134,7 +134,7 @@ export class PopupService {
         if (!popup) return null;
 
         return {
-          id: reservation.id,
+          id: info.id, // 취소할 때 쓰는 예약 ID (회차 ID가 아님)
           popupId: popup.id,
           title: popup.title,
           address: popup.address,
@@ -765,7 +765,9 @@ export class PopupService {
     await qr.startTransaction();
 
     try {
-      const findPopup = await qr.manager.findOne(Popup, { where: { id } });
+      const findPopup = await qr.manager.findOne(Popup, {
+        where: { id, userId },
+      });
 
       if (!findPopup) {
         throw new BadRequestException('존재하지 않는 팝업입니다.');
@@ -831,7 +833,7 @@ export class PopupService {
       if (image && fs.existsSync(imageInfo.popupFilePath)) {
         fs.unlinkSync(imageInfo.popupFilePath);
       }
-      console.log('e : ', e);
+      throw e;
     } finally {
       await qr.release();
     }
@@ -849,6 +851,7 @@ export class PopupService {
   }
 
   async updateReservationStatus(
+    userId: number,
     updateReservationStatusDto: UpdateReservationStatusDto,
   ) {
     const { id, status } = updateReservationStatusDto;
@@ -862,8 +865,9 @@ export class PopupService {
       throw new BadRequestException('잘못된 상태값입니다.');
     }
 
+    // 본인이 운영하는 팝업의 예약만 처리할 수 있다.
     const userReservation = await this.popupReservationInfoRepository.findOne({
-      where: { id },
+      where: { id, reservations: { popup: { userId } } },
     });
 
     if (!userReservation) {

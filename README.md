@@ -101,6 +101,16 @@ WHERE id = :id AND "currentCount" + :count <= :capacity;
 
 로컬 환경에서 매번 새 회차로 측정했습니다.
 
+### 역할뿐 아니라 소유자까지 확인하기
+
+- **문제**: 운영자 역할만 확인하고 누구의 팝업인지는 보지 않아, 다른 운영자의 팝업을 수정하거나 예약 상태를 바꿀 수 있었습니다.
+- **해결**: 팝업 수정과 방문 처리에서 로그인한 운영자의 팝업인지 함께 조회하고, 아니면 거절하도록 바꿨습니다.
+
+### 내 예약이 취소되지 않는 문제
+
+- **문제**: 예약 목록이 예약 ID 대신 회차 ID를 내려주어, 두 값이 다르면 취소가 실패했습니다.
+- **해결**: 목록에 예약 ID를 담았습니다. 취소하면 자리가 다시 열려 다른 고객이 예약할 수 있습니다.
+
 ## 6. 실행 방법
 
 Node.js 20 이상과 PostgreSQL이 필요합니다.
@@ -139,7 +149,6 @@ npm run start:dev
 
 | 한계 | 개선 계획 |
 | --- | --- |
-| 내 예약 목록이 예약 ID 대신 회차 ID를 내려주어, 두 값이 다르면 취소가 실패함 | 응답에 예약 ID를 담고 테스트 추가 |
 | 액세스 토큰도 리프레시용 비밀키로 검증함 | 토큰 종류에 맞는 비밀키로 검증 |
 | 토큰을 재발급해도 이전 리프레시 토큰이 유효함 (bcrypt가 앞 72바이트만 비교) | SHA-256 해시로 비교 |
 | 기본 단위 테스트가 의존성 설정 문제로 실패함 | 예약과 인증을 중심으로 테스트 정비 |
@@ -167,10 +176,10 @@ npm run start:dev
 | GET | `/popup/manager` | 내가 운영하는 팝업 | 로그인 |
 | GET | `/popup/reservationManage/:id` | 예약 통계와 예약자 목록 | 로그인 (본인 팝업) |
 | POST | `/popup` | 팝업 등록 (이미지 포함) | 운영자 |
-| PATCH | `/popup` | 팝업 수정 | 운영자 |
-| PATCH | `/popup/reservation-status` | 방문·미방문 처리 | 운영자 |
-| PATCH | `/popup/early-close` | 조기 종료 | 운영자 |
-| PATCH | `/popup/cancel-popup` | 운영 취소 | 운영자 |
+| PATCH | `/popup` | 팝업 수정 | 운영자 (본인 팝업) |
+| PATCH | `/popup/reservation-status` | 방문·미방문 처리 | 운영자 (본인 팝업) |
+| PATCH | `/popup/early-close` | 조기 종료 | 운영자 (본인 팝업) |
+| PATCH | `/popup/cancel-popup` | 운영 취소 | 운영자 (본인 팝업) |
 | GET | `/notifications` | 내 알림 목록 | 로그인 |
 | PATCH | `/notifications/:id` | 알림 읽음 처리 | 로그인 |
 
